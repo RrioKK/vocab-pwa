@@ -170,6 +170,19 @@ body.theme-cyan {
 </head>
 <body>
 <div id="toast" class="toast"></div>
+<div class="page active" id="page-home"></div>
+<div class="page" id="page-learn"></div>
+<div class="page" id="page-stats"></div>
+<div class="page" id="page-profile"></div>
+<div class="sub-page" id="page-settings"></div>
+<div class="sub-page" id="page-wrong-words"></div>
+
+<nav class="tab-bar" id="tabBar">
+  <div class="tab-item active" data-tab="home"><span class="tab-icon">🏠</span>首页</div>
+  <div class="tab-item" data-tab="learn"><span class="tab-icon">📖</span>学习</div>
+  <div class="tab-item" data-tab="stats"><span class="tab-icon">📊</span>统计</div>
+  <div class="tab-item" data-tab="profile"><span class="tab-icon">👤</span>我的</div>
+</nav>
 <script>
 // ====== STORAGE ======
 const ST = {
@@ -330,6 +343,44 @@ let currentTab = 'home';
 const state = {
   learn: { queue:[], idx:0, flipped:false, reviewed:0 },
 };
+
+// ====== NAVIGATION ======
+function showPage(name) {
+  document.querySelectorAll('.page,.sub-page').forEach(el => el.classList.remove('active'));
+  const target = document.getElementById('page-'+name);
+  if (target) target.classList.add('active');
+
+  const isSub = (name==='settings' || name==='wrong-words');
+  document.getElementById('tabBar').style.display = isSub ? 'none' : 'flex';
+
+  if (!isSub) {
+    document.querySelectorAll('.tab-item').forEach(el => el.classList.remove('active'));
+    const tabEl = document.querySelector(`.tab-item[data-tab="${name}"]`);
+    if (tabEl) tabEl.classList.add('active');
+  }
+
+  currentTab = name;
+
+  // Refresh page data (functions added in later tasks)
+  if (name==='home' && typeof renderHome==='function') renderHome();
+  else if (name==='learn' && typeof renderLearn==='function') renderLearn();
+  else if (name==='stats' && typeof renderStats==='function') renderStats();
+  else if (name==='profile' && typeof renderProfile==='function') renderProfile();
+  else if (name==='settings' && typeof renderSettings==='function') renderSettings();
+  else if (name==='wrong-words' && typeof renderWrongWords==='function') renderWrongWords();
+}
+
+document.querySelectorAll('.tab-item').forEach(el => {
+  el.addEventListener('click', () => showPage(el.dataset.tab));
+});
+
+function showToast(msg, ms=1500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._tid);
+  t._tid = setTimeout(() => t.classList.remove('show'), ms);
+}
 
 // ====== INIT ======
 function init() {
