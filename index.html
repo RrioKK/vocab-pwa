@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.json">
+<title>单词记忆</title>
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  --bg-start: #0f0f23;
+  --bg-end: #1a1a2e;
+  --primary: #6366f1;
+  --primary-light: #818cf8;
+  --primary-gradient: linear-gradient(135deg, #6366f1, #8b5cf6);
+  --card-bg: rgba(255,255,255,0.04);
+  --card-border: rgba(255,255,255,0.08);
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255,255,255,0.6);
+  --text-tertiary: rgba(255,255,255,0.3);
+  --success: #34d399;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --radius: 16px;
+  background: linear-gradient(135deg, var(--bg-start), var(--bg-end));
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  min-height: 100vh;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body.theme-cyan {
+  --bg-start: #1a1a2e;
+  --bg-end: #16213e;
+  --primary: #00d4ff;
+  --primary-light: #0ea5e9;
+  --primary-gradient: linear-gradient(135deg, #00d4ff, #0ea5e9);
+  --card-bg: rgba(0,212,255,0.06);
+  --card-border: rgba(0,212,255,0.1);
+}
+
+.card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  border: 1px solid var(--card-border);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.btn-primary {
+  background: var(--primary-gradient);
+  color: #fff;
+  border-radius: 28px;
+  font-weight: bold;
+  text-align: center;
+  padding: 14px 0;
+  cursor: pointer;
+}
+
+.btn-danger {
+  background: rgba(239,68,68,0.15);
+  border: 1px solid rgba(239,68,68,0.3);
+  color: #ef4444;
+  border-radius: 28px;
+  font-weight: bold;
+  text-align: center;
+  padding: 14px 0;
+  cursor: pointer;
+}
+
+.btn-success {
+  background: rgba(34,197,94,0.15);
+  border: 1px solid rgba(34,197,94,0.3);
+  color: var(--success);
+  border-radius: 28px;
+  font-weight: bold;
+  text-align: center;
+  padding: 14px 0;
+  cursor: pointer;
+}
+
+.page { display: none; padding: 16px 16px 90px; min-height: 100vh; }
+.page.active { display: block; }
+
+.tab-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  background: rgba(15,15,35,0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid rgba(255,255,255,0.06);
+  padding: 8px 0;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  z-index: 100;
+}
+
+.tab-item {
+  flex: 1;
+  text-align: center;
+  color: rgba(255,255,255,0.3);
+  font-size: 10px;
+  cursor: pointer;
+  padding: 4px 0;
+  transition: color 0.2s;
+}
+
+.tab-item .tab-icon { font-size: 22px; display: block; margin-bottom: 2px; }
+.tab-item.active { color: #818cf8; }
+
+.sub-page {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(135deg, var(--bg-start), var(--bg-end));
+  z-index: 200;
+  padding: 16px;
+  padding-top: calc(16px + env(safe-area-inset-top));
+  overflow-y: auto;
+}
+.sub-page.active { display: block; }
+
+.sub-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+
+.sub-header .back-btn {
+  font-size: 24px;
+  cursor: pointer;
+  color: var(--primary-light);
+  padding: 4px;
+}
+
+.sub-header .sub-title {
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.toast {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  background: rgba(0,0,0,0.8);
+  color: #fff;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  z-index: 999;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="toast" class="toast"></div>
+</body>
+</html>
