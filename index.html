@@ -265,7 +265,40 @@ body.theme-cyan {
     </div>
   </div>
 </div>
-<div class="page" id="page-profile"></div>
+<div class="page" id="page-profile">
+  <div style="font-size:16px;font-weight:bold;margin-bottom:10px" id="profileMonth"></div>
+  <div class="card" style="padding:14px">
+    <div style="display:flex;font-size:10px;color:var(--text-tertiary);margin-bottom:6px">
+      <span style="flex:1;text-align:center">日</span><span style="flex:1;text-align:center">一</span>
+      <span style="flex:1;text-align:center">二</span><span style="flex:1;text-align:center">三</span>
+      <span style="flex:1;text-align:center">四</span><span style="flex:1;text-align:center">五</span>
+      <span style="flex:1;text-align:center">六</span>
+    </div>
+    <div id="calendarGrid" style="display:flex;flex-wrap:wrap"></div>
+  </div>
+
+  <div style="font-size:16px;font-weight:bold;margin:20px 0 10px">成就徽章</div>
+  <div style="display:flex;gap:10px;margin-bottom:20px">
+    <div class="card" id="badge7" style="flex:1;padding:14px;text-align:center;opacity:0.4">
+      <div style="font-size:32px">🔥</div><div style="font-size:12px;color:var(--text-secondary);margin-top:4px">7天连续</div>
+    </div>
+    <div class="card" id="badge100" style="flex:1;padding:14px;text-align:center;opacity:0.4">
+      <div style="font-size:32px">⭐</div><div style="font-size:12px;color:var(--text-secondary);margin-top:4px">100词达成</div>
+    </div>
+    <div class="card" id="badge500" style="flex:1;padding:14px;text-align:center;opacity:0.4">
+      <div style="font-size:32px">🏆</div><div style="font-size:12px;color:var(--text-secondary);margin-top:4px">500词达成</div>
+    </div>
+  </div>
+
+  <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:16px;margin-bottom:10px;cursor:pointer" onclick="showPage('wrong-words')">
+    <span>📋 错词本</span>
+    <span style="color:var(--text-tertiary)" id="wrongCount">0个词 ›</span>
+  </div>
+  <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:16px;cursor:pointer" onclick="showPage('settings')">
+    <span>⚙️ 设置</span>
+    <span style="color:var(--text-tertiary)">›</span>
+  </div>
+</div>
 <div class="sub-page" id="page-settings"></div>
 <div class="sub-page" id="page-wrong-words"></div>
 
@@ -702,6 +735,50 @@ function getStudyCountForDate(dateStr) {
     if (p[k].learnedAt && ST.fmtDate(new Date(p[k].learnedAt))===dateStr) c++;
   }
   return c;
+}
+
+// ====== PROFILE PAGE ======
+function renderProfile() {
+  const now = new Date();
+  const month = now.getMonth()+1;
+  const streak = getStreak();
+  const stats = getStats();
+  const totalLearned = stats.totalLearned||0;
+  const wrongWords = getWrongWords();
+
+  document.getElementById('profileMonth').textContent = month+'月打卡';
+  if (document.getElementById('badge7')) document.getElementById('badge7').style.opacity = streak>=7 ? '1' : '0.4';
+  if (document.getElementById('badge100')) document.getElementById('badge100').style.opacity = totalLearned>=100 ? '1' : '0.4';
+  if (document.getElementById('badge500')) document.getElementById('badge500').style.opacity = totalLearned>=500 ? '1' : '0.4';
+  if (document.getElementById('wrongCount')) document.getElementById('wrongCount').textContent = wrongWords.length+'个词 ›';
+
+  buildCalendar(now.getFullYear(), now.getMonth());
+}
+
+function buildCalendar(year, month) {
+  const daysInMonth = new Date(year,month+1,0).getDate();
+  const firstDay = new Date(year,month,1).getDay();
+  const today = new Date().getDate();
+  const todayM = new Date().getMonth();
+  const checkins = getCheckins();
+  const grid = document.getElementById('calendarGrid');
+  if (!grid) return;
+  let html = '';
+
+  for (let i=0; i<firstDay; i++) {
+    html += '<div style="width:calc(100%/7);aspect-ratio:1"></div>';
+  }
+  for (let d=1; d<=daysInMonth; d++) {
+    const dateStr = ST.fmtDate(new Date(year,month,d));
+    const checked = checkins.includes(dateStr);
+    const isToday = d===today && month===todayM;
+    let bg;
+    if (isToday) bg = '#818cf8';
+    else if (checked) bg = '#6366f1';
+    else bg = 'rgba(255,255,255,0.06)';
+    html += '<div style="width:calc(100%/7);aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:4px;background:'+bg+'"><span style="font-size:11px;color:'+(isToday||checked?'#fff':'rgba(255,255,255,0.5)')+'">'+d+'</span></div>';
+  }
+  grid.innerHTML = html;
 }
 
 function showToast(msg, ms=1500) {
