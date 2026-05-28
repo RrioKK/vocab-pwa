@@ -166,6 +166,10 @@ body.theme-cyan {
   transition: opacity 0.3s;
 }
 .toast.show { opacity: 1; }
+
+.picker-item { padding: 14px 20px; cursor: pointer; color: rgba(255,255,255,0.8); font-size: 15px; border-bottom: 1px solid var(--card-border); }
+.picker-item:last-child { border-bottom: none; }
+.picker-item:active { background: rgba(255,255,255,0.05); }
 </style>
 </head>
 <body>
@@ -299,7 +303,29 @@ body.theme-cyan {
     <span style="color:var(--text-tertiary)">›</span>
   </div>
 </div>
-<div class="sub-page" id="page-settings"></div>
+<div class="sub-page" id="page-settings">
+  <div class="sub-header">
+    <span class="back-btn" onclick="showPage('profile')">←</span>
+    <span class="sub-title">设置</span>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:16px;cursor:pointer" id="bankSelector">
+      <span>选择词库</span>
+      <span style="color:var(--text-tertiary)" id="bankLabel">CET-4 核心 ›</span>
+    </div>
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:16px;cursor:pointer" id="dailyCountBtn">
+      <span>每日新词数量</span>
+      <span style="color:var(--text-tertiary)" id="dailyCountLabel">20 个 ›</span>
+    </div>
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:16px">
+      <span>主题配色</span>
+      <div style="display:flex;gap:8px">
+        <div id="themePurple" style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);border:3px solid transparent;cursor:pointer"></div>
+        <div id="themeCyan" style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#00d4ff,#0ea5e9);border:3px solid transparent;cursor:pointer"></div>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="sub-page" id="page-wrong-words"></div>
 
 <nav class="tab-bar" id="tabBar">
@@ -781,6 +807,78 @@ function buildCalendar(year, month) {
   grid.innerHTML = html;
 }
 
+// ====== SETTINGS PAGE ======
+const BANKS = [
+  { key:'cet4', label:'CET-4 核心' },
+  { key:'cet6', label:'CET-6 核心' },
+  { key:'kaoyan', label:'考研核心' },
+  { key:'ielts', label:'雅思核心' }
+];
+
+function renderSettings() {
+  const s = getSettings();
+  const bank = BANKS.find(b=>b.key===s.wordBank) || BANKS[0];
+  if (document.getElementById('bankLabel')) document.getElementById('bankLabel').textContent = bank.label+' ›';
+  if (document.getElementById('dailyCountLabel')) document.getElementById('dailyCountLabel').textContent = (s.dailyCount||20)+' 个 ›';
+
+  const key = s.theme||'purple';
+  if (document.getElementById('themePurple')) document.getElementById('themePurple').style.borderColor = key==='purple'?'#fff':'transparent';
+  if (document.getElementById('themeCyan')) document.getElementById('themeCyan').style.borderColor = key==='cyan'?'#fff':'transparent';
+}
+
+// Bank picker
+document.getElementById('bankSelector').addEventListener('click', () => {
+  const overlay = document.getElementById('pickerOverlay');
+  const list = document.getElementById('pickerList');
+  list.innerHTML = BANKS.map((b,i) => '<div class="picker-item" data-idx="'+i+'">'+b.label+'</div>').join('');
+  overlay.style.display = 'flex';
+});
+document.getElementById('pickerList').addEventListener('click', (e) => {
+  const item = e.target.closest('.picker-item');
+  if (!item) return;
+  const idx = parseInt(item.dataset.idx);
+  const s = getSettings();
+  s.wordBank = BANKS[idx].key;
+  saveSettings(s);
+  document.getElementById('bankLabel').textContent = BANKS[idx].label+' ›';
+  document.getElementById('pickerOverlay').style.display = 'none';
+  loadWordBank();
+});
+
+// Daily count dialog
+document.getElementById('dailyCountBtn').addEventListener('click', () => {
+  const s = getSettings();
+  document.getElementById('dailyCountInput').value = s.dailyCount||20;
+  document.getElementById('dailyCountDialog').style.display = 'flex';
+});
+document.getElementById('dailyCountCancel').addEventListener('click', () => {
+  document.getElementById('dailyCountDialog').style.display = 'none';
+});
+document.getElementById('dailyCountConfirm').addEventListener('click', () => {
+  const v = parseInt(document.getElementById('dailyCountInput').value);
+  if (v>=5 && v<=100) {
+    const s = getSettings();
+    s.dailyCount = v;
+    saveSettings(s);
+    document.getElementById('dailyCountLabel').textContent = v+' 个 ›';
+    document.getElementById('dailyCountDialog').style.display = 'none';
+  } else {
+    showToast('请输入 5~100');
+  }
+});
+
+// Theme switcher
+document.getElementById('themePurple').addEventListener('click', () => {
+  applyTheme('purple');
+  document.getElementById('themePurple').style.borderColor = '#fff';
+  document.getElementById('themeCyan').style.borderColor = 'transparent';
+});
+document.getElementById('themeCyan').addEventListener('click', () => {
+  applyTheme('cyan');
+  document.getElementById('themePurple').style.borderColor = 'transparent';
+  document.getElementById('themeCyan').style.borderColor = '#fff';
+});
+
 function showToast(msg, ms=1500) {
   const t = document.getElementById('toast');
   t.textContent = msg;
@@ -804,5 +902,23 @@ function loadWordBank() {
 
 window.addEventListener('load', init);
 </script>
+
+<!-- Word bank picker overlay -->
+<div id="pickerOverlay" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:300;align-items:center;justify-content:center" onclick="this.style.display='none'">
+  <div class="card" id="pickerList" style="padding:0;min-width:240px;overflow:hidden" onclick="event.stopPropagation()"></div>
+</div>
+
+<!-- Daily count dialog -->
+<div id="dailyCountDialog" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:300;align-items:center;justify-content:center">
+  <div class="card" style="padding:20px;min-width:260px" onclick="event.stopPropagation()">
+    <div style="font-size:16px;font-weight:bold;margin-bottom:12px">每日新词数量</div>
+    <input id="dailyCountInput" type="number" min="5" max="100" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--card-border);background:var(--card-bg);color:#fff;font-size:16px;text-align:center;outline:none">
+    <div style="display:flex;gap:10px;margin-top:16px">
+      <div class="btn-danger" style="flex:1;padding:10px;font-size:14px" id="dailyCountCancel">取消</div>
+      <div class="btn-success" style="flex:1;padding:10px;font-size:14px" id="dailyCountConfirm">确定</div>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>
