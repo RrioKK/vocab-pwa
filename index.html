@@ -197,7 +197,43 @@ body.theme-cyan {
     <div style="flex:1;background:var(--card-bg);border-radius:28px;color:rgba(255,255,255,0.8);font-weight:bold;text-align:center;padding:14px 0;cursor:pointer" id="btnReview">🔄 复习旧词</div>
   </div>
 </div>
-<div class="page" id="page-learn"></div>
+<div class="page" id="page-learn">
+  <div id="learnProgressWrap" style="display:flex;align-items:center;gap:8px;margin-bottom:20px">
+    <div style="flex:1;height:4px;background:rgba(255,255,255,0.1);border-radius:2px">
+      <div id="learnProgressBar" style="height:100%;background:var(--primary);border-radius:2px;transition:width 0.3s;width:0%"></div>
+    </div>
+    <span style="color:var(--text-secondary);font-size:12px" id="learnProgressText">0/0</span>
+  </div>
+
+  <div id="learnEmpty" style="display:none;flex-direction:column;align-items:center;justify-content:center;padding:80px 0;text-align:center">
+    <div style="font-size:64px">🎉</div>
+    <div style="font-size:20px;font-weight:bold;margin-top:12px">今日任务完成！</div>
+    <div style="color:var(--text-secondary);font-size:14px;margin-top:8px" id="learnEmptyMsg"></div>
+    <div class="btn-primary" style="width:200px;margin-top:20px" onclick="showPage('home')">返回首页</div>
+  </div>
+
+  <div id="learnCard">
+    <div class="card" id="flashcard" style="padding:48px 24px;text-align:center;min-height:320px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;margin-bottom:20px;position:relative">
+      <div id="cardFront">
+        <div style="font-size:44px;font-weight:bold;letter-spacing:4px" id="cardWord"></div>
+        <div style="font-size:18px;color:var(--primary-light);margin-top:8px" id="cardPhonetic"></div>
+        <div style="font-size:14px;color:var(--text-tertiary);margin-top:20px">点击屏幕查看释义</div>
+      </div>
+      <div id="cardBack" style="display:none">
+        <div style="font-size:18px;color:rgba(255,255,255,0.5)" id="cardWordBack"></div>
+        <div style="font-size:16px;color:var(--primary-light);margin-top:6px" id="cardPhoneticBack"></div>
+        <div style="width:80px;height:1px;background:rgba(255,255,255,0.1);margin:18px auto"></div>
+        <div style="font-size:16px;color:rgba(255,255,255,0.7);line-height:1.6" id="cardMeaning"></div>
+        <div style="font-size:14px;color:rgba(255,255,255,0.35);margin-top:10px;font-style:italic" id="cardExample"></div>
+        <div style="position:absolute;bottom:12px;right:16px;font-size:20px;color:rgba(255,255,255,0.2);cursor:pointer;padding:4px" id="btnAddWrong" title="加入错词本">⊕</div>
+      </div>
+    </div>
+    <div id="actionBtns" style="display:none;gap:16px;margin-bottom:20px">
+      <div class="btn-danger" style="flex:1" id="btnUnknown">不认识</div>
+      <div class="btn-success" style="flex:1" id="btnKnown">认识</div>
+    </div>
+  </div>
+</div>
 <div class="page" id="page-stats"></div>
 <div class="page" id="page-profile"></div>
 <div class="sub-page" id="page-settings"></div>
@@ -455,6 +491,95 @@ function drawProgressRing(studied, total) {
   ctx.lineWidth = lw;
   ctx.lineCap = 'round';
   ctx.stroke();
+}
+
+// ====== LEARN PAGE ======
+function renderLearn() {
+  const s = getSettings();
+  const { queue, reviewCount, newCount } = buildStudyQueue(allWords);
+  state.learn.queue = queue;
+  state.learn.idx = 0;
+  state.learn.flipped = false;
+  state.learn.reviewed = 0;
+
+  if (queue.length === 0) {
+    document.getElementById('learnEmpty').style.display = 'flex';
+    document.getElementById('learnCard').style.display = 'none';
+    document.getElementById('learnProgressWrap').style.display = 'none';
+    document.getElementById('learnEmptyMsg').textContent = '已学 '+getTodayStudyCount()+' 个新词';
+    return;
+  }
+
+  document.getElementById('learnEmpty').style.display = 'none';
+  document.getElementById('learnCard').style.display = 'block';
+  document.getElementById('learnProgressWrap').style.display = 'flex';
+  renderCurrentCard();
+}
+
+function renderCurrentCard() {
+  const { queue, idx } = state.learn;
+  const w = queue[idx];
+  if (!w) return;
+
+  document.getElementById('cardWord').textContent = w.word;
+  document.getElementById('cardPhonetic').textContent = w.phonetic||'';
+  document.getElementById('cardWordBack').textContent = w.word;
+  document.getElementById('cardPhoneticBack').textContent = w.phonetic||'';
+  document.getElementById('cardMeaning').textContent = w.meaning||'';
+  document.getElementById('cardExample').textContent = w.example ? '"'+w.example+'"' : '';
+  document.getElementById('cardFront').style.display = 'block';
+  document.getElementById('cardBack').style.display = 'none';
+  document.getElementById('actionBtns').style.display = 'none';
+  state.learn.flipped = false;
+
+  document.getElementById('learnProgressBar').style.width = (idx/queue.length*100)+'%';
+  document.getElementById('learnProgressText').textContent = (idx+1)+'/'+queue.length;
+}
+
+// Flashcard click - flip
+document.getElementById('flashcard').addEventListener('click', (e) => {
+  if (e.target.closest('#btnAddWrong')) return;
+  if (state.learn.flipped) return;
+  document.getElementById('cardFront').style.display = 'none';
+  document.getElementById('cardBack').style.display = 'block';
+  document.getElementById('actionBtns').style.display = 'flex';
+  state.learn.flipped = true;
+});
+
+// Wrong word button
+document.getElementById('btnAddWrong').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const { queue, idx } = state.learn;
+  const w = queue[idx];
+  if (w) { saveWrongWord(w); showToast('已加入错词本'); }
+});
+
+// Answer buttons
+document.getElementById('btnKnown').addEventListener('click', () => answerWord(true));
+document.getElementById('btnUnknown').addEventListener('click', () => answerWord(false));
+
+function answerWord(known) {
+  const { queue, idx } = state.learn;
+  const w = queue[idx];
+  if (!w) return;
+
+  markWord(w.id, known);
+  updateStats({ learned: known ? 1 : 0 });
+  checkinToday();
+
+  const nextIdx = idx + 1;
+  if (nextIdx >= queue.length) {
+    document.getElementById('learnProgressBar').style.width = '100%';
+    document.getElementById('learnProgressText').textContent = nextIdx+'/'+queue.length;
+    document.getElementById('learnEmpty').style.display = 'flex';
+    document.getElementById('learnCard').style.display = 'none';
+    document.getElementById('learnProgressWrap').style.display = 'none';
+    document.getElementById('learnEmptyMsg').textContent = '已完成全部 '+queue.length+' 个单词';
+    return;
+  }
+
+  state.learn.idx = nextIdx;
+  renderCurrentCard();
 }
 
 function showToast(msg, ms=1500) {
