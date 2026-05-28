@@ -170,5 +170,181 @@ body.theme-cyan {
 </head>
 <body>
 <div id="toast" class="toast"></div>
+<script>
+// ====== STORAGE ======
+const ST = {
+  get(k) {
+    try { return JSON.parse(localStorage.getItem(k)); }
+    catch { return null; }
+  },
+  set(k, v) { localStorage.setItem(k, JSON.stringify(v)); },
+  fmtDate(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth()+1).padStart(2,'0');
+    const day = String(d.getDate()).padStart(2,'0');
+    return `${y}-${m}-${day}`;
+  }
+};
+
+function getSettings() {
+  return ST.get('settings') || { wordBank:'cet4', dailyCount:20, theme:'purple' };
+}
+function saveSettings(s) { ST.set('settings',s); }
+
+function getProgress() { return ST.get('progress') || {}; }
+function saveProgress(p) { ST.set('progress',p); }
+
+function getWordProgress(wid) {
+  const p = getProgress();
+  return p[wid] || { stage:-1, nextReview:null, learnedAt:null };
+}
+
+function updateWordProgress(wid, stage) {
+  const p = getProgress();
+  const intervals = [0,1,2,4,7,15,30];
+  const nextReview = (stage>=0 && stage<intervals.length) ? Date.now()+intervals[stage]*86400000 : null;
+  p[wid] = { stage, nextReview, learnedAt: p[wid]?.learnedAt || Date.now() };
+  saveProgress(p);
+  return p[wid];
+}
+
+function getCheckins() { return ST.get('checkins') || []; }
+
+function checkinToday() {
+  const today = ST.fmtDate(new Date());
+  const arr = getCheckins();
+  if (!arr.includes(today)) { arr.push(today); ST.set('checkins',arr); }
+  return arr;
+}
+
+function getStats() { return ST.get('stats') || { totalLearned:0, totalDays:0 }; }
+function updateStats(delta) {
+  const s = getStats();
+  s.totalLearned = (s.totalLearned||0) + (delta.learned||0);
+  s.totalDays = new Set(getCheckins()).size;
+  ST.set('stats',s);
+  return s;
+}
+
+function getTodayStudyCount() {
+  const today = ST.fmtDate(new Date());
+  const p = getProgress();
+  let c = 0;
+  for (const k in p) { if (ST.fmtDate(new Date(p[k].learnedAt))===today) c++; }
+  return c;
+}
+
+function getDueReviewCount() {
+  const now = Date.now();
+  const p = getProgress();
+  let c = 0;
+  for (const k in p) { if (p[k].stage>=0 && p[k].nextReview && p[k].nextReview<=now) c++; }
+  return c;
+}
+
+function getWrongWords() { return ST.get('wrongWords') || []; }
+function saveWrongWord(w) {
+  const arr = getWrongWords();
+  if (arr.find(x => x.word===w.word)) return;
+  arr.unshift({ id: Date.now().toString(), word:w.word, phonetic:w.phonetic||'', meaning:w.meaning||'', addedAt: Date.now() });
+  ST.set('wrongWords',arr);
+}
+function deleteWrongWord(id) {
+  const arr = getWrongWords().filter(x => x.id!==id);
+  ST.set('wrongWords',arr);
+}
+
+// ====== SRS ======
+const INTERVALS = [0,1,2,4,7,15,30];
+const MASTERED_STAGE = INTERVALS.length;
+
+function markWord(wid, known) {
+  const cur = getWordProgress(wid);
+  if (known) {
+    const ns = Math.min(cur.stage+1, MASTERED_STAGE);
+    return updateWordProgress(wid, ns);
+  } else {
+    return updateWordProgress(wid, 0);
+  }
+}
+
+function getDueWords(allWords) {
+  const now = Date.now();
+  const p = getProgress();
+  const due = [], newWords = [];
+  for (const w of allWords) {
+    const wp = p[w.id];
+    if (!wp || wp.stage<0) newWords.push(w);
+    else if (wp.stage<MASTERED_STAGE && wp.nextReview && wp.nextReview<=now) due.push({word:w, progress:wp});
+  }
+  due.sort((a,b) => a.progress.stage - b.progress.stage);
+  return { due, newWords };
+}
+
+function buildStudyQueue(allWords) {
+  const s = getSettings();
+  const maxNew = s.dailyCount || 20;
+  const todayNew = getTodayStudyCount();
+  const { due, newWords } = getDueWords(allWords);
+  const slots = Math.max(0, maxNew - todayNew);
+  const newToStudy = newWords.slice(0, slots);
+  return { queue: [...due.map(d=>d.word), ...newToStudy], reviewCount: due.length, newCount: newToStudy.length };
+}
+
+function getStreak() {
+  const arr = getCheckins();
+  if (!arr.length) return 0;
+  const sorted = arr.sort().reverse();
+  let streak = 1;
+  const ms = 86400000;
+  for (let i=0; i<sorted.length-1; i++) {
+    const diff = (new Date(sorted[i]) - new Date(sorted[i+1]))/ms;
+    if (Math.abs(diff-1) < 0.1) streak++;
+    else break;
+  }
+  const latest = new Date(sorted[0]).getTime();
+  if (Date.now() - latest > 2*ms) return 0;
+  return streak;
+}
+
+// ====== THEME ======
+const THEMES = {
+  purple: { name:'深空紫蓝' },
+  cyan:  { name:'深海霓虹' }
+};
+
+function getThemeKey() {
+  return getSettings().theme || 'purple';
+}
+
+function applyTheme(key) {
+  document.body.classList.toggle('theme-cyan', key==='cyan');
+  const s = getSettings();
+  s.theme = key;
+  saveSettings(s);
+}
+
+// ====== GLOBAL STATE ======
+let allWords = [];
+let currentTab = 'home';
+const state = {
+  learn: { queue:[], idx:0, flipped:false, reviewed:0 },
+};
+
+// ====== INIT ======
+function init() {
+  applyTheme(getThemeKey());
+  loadWordBank().then(() => {
+    showPage('home');
+  });
+}
+
+function loadWordBank() {
+  const bank = getSettings().wordBank || 'cet4';
+  return fetch(`data/${bank}.json`).then(r => r.json()).then(data => { allWords = data; });
+}
+
+window.addEventListener('load', init);
+</script>
 </body>
 </html>
